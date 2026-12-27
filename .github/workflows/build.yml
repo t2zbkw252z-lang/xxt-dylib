@@ -10,27 +10,30 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve iPhoneOS SDK
-        id: sdk
-        run: echo "sdk_path=$(xcrun --sdk iphoneos --show-sdk-path)" >> "$GITHUB_OUTPUT"
+      - name: Install clang + lld
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld llvm
+
+      - name: Get iOS SDK (theos/sdks)
+        run: |
+          curl -sL -o sdks.zip https://github.com/theos/sdks/archive/refs/heads/master.zip
+          unzip -q sdks.zip -d sdks
+          ls sdks/theos-sdks-master | head -5
 
       - name: Compile dylib
         run: |
+          SDK=$(ls -d sdks/theos-sdks-master/iPhoneOS*.sdk | sort -V | tail -1)
+          echo "using $SDK"
           mkdir -p out
-          xcrun --sdk iphoneos clang \
-            -target arm64-apple-ios15.0 \
-            -arch arm64 \
-            -isysroot "${{ steps.sdk.outputs.sdk_path }}" \
-            -fobjc-arc -fno-stack-protector -fvisibility=hidden \
+          clang -target arm64-apple-ios15.0 -arch arm64 \
+            -isysroot "$SDK" -fobjc-arc -fno-stack-protector -fvisibility=hidden \
             -fuse-ld=lld -dynamiclib -undefined dynamic_lookup \
             -o out/XingTuVip.dylib src/hook.m
-
-      - name: Verify
-        run: file out/XingTuVip.dylib && ls -la out/
+          file out/XingTuVip.dylib || true
+          ls -la out/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -38,9 +41,3 @@ jobs:
           name: XingTuVip.dylib
           path: out/XingTuVip.dylib
           if-no-files-found: error
-
-      - name: Release (tag)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: out/XingTuVip.dylib
