@@ -1,0 +1,46 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve iPhoneOS SDK
+        id: sdk
+        run: echo "sdk_path=$(xcrun --sdk iphoneos --show-sdk-path)" >> "$GITHUB_OUTPUT"
+
+      - name: Compile dylib
+        run: |
+          mkdir -p out
+          xcrun --sdk iphoneos clang \
+            -target arm64-apple-ios15.0 \
+            -arch arm64 \
+            -isysroot "${{ steps.sdk.outputs.sdk_path }}" \
+            -fobjc-arc -fno-stack-protector -fvisibility=hidden \
+            -fuse-ld=lld -dynamiclib -undefined dynamic_lookup \
+            -o out/XingTuVip.dylib src/hook.m
+
+      - name: Verify
+        run: file out/XingTuVip.dylib && ls -la out/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XingTuVip.dylib
+          path: out/XingTuVip.dylib
+          if-no-files-found: error
+
+      - name: Release (tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/XingTuVip.dylib
