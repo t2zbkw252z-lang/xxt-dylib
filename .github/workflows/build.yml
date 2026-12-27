@@ -21,11 +21,11 @@ jobs:
         run: |
           curl -sL -o sdks.zip https://github.com/theos/sdks/archive/refs/heads/master.zip
           unzip -q sdks.zip -d sdks
-          ls sdks/theos-sdks-master | head -5
+          ls sdks/sdks-master | head -5
 
       - name: Compile dylib
         run: |
-          SDK=$(ls -d sdks/theos-sdks-master/iPhoneOS*.sdk | sort -V | tail -1)
+          SDK=$(ls -d sdks/sdks-master/iPhoneOS*.sdk | sort -V | tail -1)
           echo "using $SDK"
           mkdir -p out
           clang -target arm64-apple-ios15.0 -arch arm64 \
