@@ -1,46 +1,43 @@
-// SSL pinning 绕过 v2 —— 系统 Security + boringssl + Network framework 三层一起
+// 醒图 VIP 解锁 v4 —— 用解密版 16.3.0 真实方法名 hook
+// 名字来自 __objc_methname：isVip/isVIP/isSvip/isSVIP/isMember/hasPrivilege/hasPrivilegeStatus
+// 做法：遍历全部类，命中这些方法就替换成返回 true
+
 #import <Foundation/Foundation.h>
-#import <Security/Security.h>
-#import <dlfcn.h>
-#import "fishhook.h"
+#import <objc/runtime.h>
 
-// ---- 系统 Security ----
-static OSStatus (*orig_SecTrustEvaluate)(SecTrustRef, SecTrustResultType *);
-static OSStatus hook_SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *r) {
-    if (r) *r = kSecTrustResultProceed;
-    return errSecSuccess;
-}
-static bool (*orig_SecTrustEvaluateWithError)(SecTrustRef, CFErrorRef *);
-static bool hook_SecTrustEvaluateWithError(SecTrustRef t, CFErrorRef *e) {
-    if (e) *e = NULL;
-    return true;
-}
-static OSStatus (*orig_SecTrustGetTrustResult)(SecTrustRef, SecTrustResultType *);
-static OSStatus hook_SecTrustGetTrustResult(SecTrustRef t, SecTrustResultType *r) {
-    if (r) *r = kSecTrustResultProceed;
-    return errSecSuccess;
-}
+static BOOL retYes(id self, SEL _cmd) { return YES; }
 
-// ---- boringssl ----
-static int (*orig_SSL_set_verify)(void *ssl, int mode, void *cb);
-static int hook_SSL_set_verify(void *ssl, int mode, void *cb) {
-    // 保持签名与回调不变，只把 mode 改成 SSL_VERIFY_NONE(0)
-    return orig_SSL_set_verify ? orig_SSL_set_verify(ssl, 0, cb) : 0;
-}
-static void (*orig_SSL_CTX_set_custom_verify)(void *ctx, int mode, void *cb);
-static void hook_SSL_CTX_set_custom_verify(void *ctx, int mode, void *cb) {
-    // 原样转发（含回调），只改 mode
-    if (orig_SSL_CTX_set_custom_verify) orig_SSL_CTX_set_custom_verify(ctx, 0, cb);
+static const char *kYesSels[] = {
+    "isVip", "isVIP", "isSvip", "isSVIP", "isMember",
+    "hasPrivilege", "hasPrivilegeStatus",
+    "hasVipData", "hasVipPrivilegeInfo", "isVipUser", "isVipTimeFree",
+    "isFormVip", "isSubscribed", "isCurrentUserVip", "isAnyVIP",
+    "hasSVIPEffects", "isPrimarySVIP", "isPrimaryVIP"
+};
+
+static void hookAll(void) {
+    int count = objc_getClassList(NULL, 0);
+    if (count <= 0) return;
+    Class *classes = (Class *)malloc(sizeof(Class) * count);
+    if (!classes) return;
+    objc_getClassList(classes, count);
+
+    for (int i = 0; i < count; i++) {
+        Class cls = classes[i];
+        for (size_t j = 0; j < sizeof(kYesSels)/sizeof(kYesSels[0]); j++) {
+            SEL sel = sel_registerName(kYesSels[j]);
+            Method m = class_getInstanceMethod(cls, sel);
+            if (m) method_setImplementation(m, (IMP)retYes);
+            Method cm = class_getClassMethod(cls, sel);
+            if (cm) method_setImplementation(cm, (IMP)retYes);
+        }
+    }
+    free(classes);
 }
 
 __attribute__((constructor))
-static void init2(void) {
-    struct rebinding r[] = {
-        {"SecTrustEvaluate", hook_SecTrustEvaluate, (void **)&orig_SecTrustEvaluate},
-        {"SecTrustEvaluateWithError", hook_SecTrustEvaluateWithError, (void **)&orig_SecTrustEvaluateWithError},
-        {"SecTrustGetTrustResult", hook_SecTrustGetTrustResult, (void **)&orig_SecTrustGetTrustResult},
-        {"SSL_set_verify", hook_SSL_set_verify, (void **)&orig_SSL_set_verify},
-        {"SSL_CTX_set_custom_verify", hook_SSL_CTX_set_custom_verify, (void **)&orig_SSL_CTX_set_custom_verify},
-    };
-    rebind_symbols(r, sizeof(r)/sizeof(r[0]));
+static void init(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{ hookAll(); });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ hookAll(); });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ hookAll(); });
 }
