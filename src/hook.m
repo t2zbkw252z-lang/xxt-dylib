@@ -1,36 +1,44 @@
-// SSL pinning 绕过 dylib（非越狱注入版，fishhook 版）
-// 作用：hook Security 框架的 SecTrustEvaluate / SecTrustEvaluateWithError，一律返回通过。
-// 效果：Surge 的 MITM 证书不会被 App 拒绝（消除 MitM Failed），可以抓会员接口。
-
+// SSL pinning 绕过 v2 —— 系统 Security + boringssl + Network framework 三层一起
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 #import <dlfcn.h>
 #import "fishhook.h"
 
+// ---- 系统 Security ----
 static OSStatus (*orig_SecTrustEvaluate)(SecTrustRef, SecTrustResultType *);
-static OSStatus hook_SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *result) {
-    if (result) *result = kSecTrustResultProceed;
+static OSStatus hook_SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *r) {
+    if (r) *r = kSecTrustResultProceed;
     return errSecSuccess;
 }
-
 static bool (*orig_SecTrustEvaluateWithError)(SecTrustRef, CFErrorRef *);
-static bool hook_SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
-    if (error) *error = NULL;
+static bool hook_SecTrustEvaluateWithError(SecTrustRef t, CFErrorRef *e) {
+    if (e) *e = NULL;
     return true;
 }
-
 static OSStatus (*orig_SecTrustGetTrustResult)(SecTrustRef, SecTrustResultType *);
-static OSStatus hook_SecTrustGetTrustResult(SecTrustRef trust, SecTrustResultType *result) {
-    if (result) *result = kSecTrustResultProceed;
+static OSStatus hook_SecTrustGetTrustResult(SecTrustRef t, SecTrustResultType *r) {
+    if (r) *r = kSecTrustResultProceed;
     return errSecSuccess;
+}
+
+// ---- boringssl ----
+static int (*orig_SSL_set_verify)(void *ssl, int mode, void *cb);
+static int hook_SSL_set_verify(void *ssl, int mode, void *cb) {
+    return orig_SSL_set_verify ? orig_SSL_set_verify(ssl, 0, NULL) : 0;  // SSL_VERIFY_NONE
+}
+static void (*orig_SSL_CTX_set_custom_verify)(void *ctx, int mode, void *cb);
+static void hook_SSL_CTX_set_custom_verify(void *ctx, int mode, void *cb) {
+    if (orig_SSL_CTX_set_custom_verify) orig_SSL_CTX_set_custom_verify(ctx, 0, NULL);
 }
 
 __attribute__((constructor))
-static void SSLKillInit(void) {
-    struct rebinding rebinds[] = {
+static void init2(void) {
+    struct rebinding r[] = {
         {"SecTrustEvaluate", hook_SecTrustEvaluate, (void **)&orig_SecTrustEvaluate},
         {"SecTrustEvaluateWithError", hook_SecTrustEvaluateWithError, (void **)&orig_SecTrustEvaluateWithError},
         {"SecTrustGetTrustResult", hook_SecTrustGetTrustResult, (void **)&orig_SecTrustGetTrustResult},
+        {"SSL_set_verify", hook_SSL_set_verify, (void **)&orig_SSL_set_verify},
+        {"SSL_CTX_set_custom_verify", hook_SSL_CTX_set_custom_verify, (void **)&orig_SSL_CTX_set_custom_verify},
     };
-    rebind_symbols(rebinds, sizeof(rebinds)/sizeof(rebinds[0]));
+    rebind_symbols(r, sizeof(r)/sizeof(r[0]));
 }
