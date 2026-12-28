@@ -12,7 +12,10 @@ static BOOL retNO(id self, SEL _cmd) { return NO; }
 static const char *kYesSels[] = {
     "isVip", "isVIP", "isVipUser", "isVipTimeFree", "isFormVip",
     "isSubscribed", "isCurrentUserVip", "isAnyVIP", "hasVipPrivilegeInfo",
-    "hasUserVipInfo", "hasVipData", "isVipUser"
+    "hasUserVipInfo", "hasVipData", "isVipUser",
+    "hasSVIPEffects", "isPrimarySVIP", "isPrimaryVIP", "isArtistVip",
+    "isGroupVip", "isInVipCategory", "isAdRewardedVip", "isMarkVip",
+    "shouldShowSubscribeVIPEntrance", "p_enableSubscribeVIP"
 };
 
 static void hookAll(void) {
