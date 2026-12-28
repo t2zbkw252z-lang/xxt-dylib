@@ -24,11 +24,13 @@ static OSStatus hook_SecTrustGetTrustResult(SecTrustRef t, SecTrustResultType *r
 // ---- boringssl ----
 static int (*orig_SSL_set_verify)(void *ssl, int mode, void *cb);
 static int hook_SSL_set_verify(void *ssl, int mode, void *cb) {
-    return orig_SSL_set_verify ? orig_SSL_set_verify(ssl, 0, NULL) : 0;  // SSL_VERIFY_NONE
+    // 保持签名与回调不变，只把 mode 改成 SSL_VERIFY_NONE(0)
+    return orig_SSL_set_verify ? orig_SSL_set_verify(ssl, 0, cb) : 0;
 }
 static void (*orig_SSL_CTX_set_custom_verify)(void *ctx, int mode, void *cb);
 static void hook_SSL_CTX_set_custom_verify(void *ctx, int mode, void *cb) {
-    if (orig_SSL_CTX_set_custom_verify) orig_SSL_CTX_set_custom_verify(ctx, 0, NULL);
+    // 原样转发（含回调），只改 mode
+    if (orig_SSL_CTX_set_custom_verify) orig_SSL_CTX_set_custom_verify(ctx, 0, cb);
 }
 
 __attribute__((constructor))

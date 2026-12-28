@@ -31,13 +31,13 @@ jobs:
           clang -target arm64-apple-ios15.0 -arch arm64 \
             -isysroot "$SDK" -fobjc-arc -fno-stack-protector -fvisibility=hidden \
             -fuse-ld=lld -dynamiclib -undefined dynamic_lookup \
-            -o out/SSLKill2.dylib src/hook.m src/fishhook.c
-          file out/SSLKill2.dylib || true
+            -o out/SSLKill3.dylib src/hook.m src/fishhook.c
+          file out/SSLKill3.dylib || true
           ls -la out/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SSLKill2.dylib
-          path: out/SSLKill2.dylib
+          name: SSLKill3.dylib
+          path: out/SSLKill3.dylib
           if-no-files-found: error
