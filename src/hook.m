@@ -36,12 +36,11 @@ static void scanAndReport(void) {
     free(classes);
 
     NSString *body = [found componentsJoinedByString:@"\n"];
-    NSData *data = [body dataUsingEncoding:NSUTF8StringEncoding];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://dl.yuwan2026.online/xxt/report?name=scan.txt"]];
-    req.HTTPMethod = @"POST";
-    req.HTTPBody = data;
-    req.timeoutInterval = 15;
-    [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {}];
+    // 打系统日志：Surge 的日志里能搜到
+    NSLog(@"[xingtu-scan] %@", body);
+    for (NSString *line in found) {
+        NSLog(@"[xingtu-scan] %@", line);
+    }
 
     // 同时存本地 txt
     NSString *path = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
