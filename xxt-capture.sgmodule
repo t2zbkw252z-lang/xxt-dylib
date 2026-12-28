@@ -1,0 +1,9 @@
+#!name=醒图抓包辅助 (MITM 域名 + 禁 QUIC)
+#!desc=给醒图抓包用：把需要的字节系域名加入 MITM 主机名，并禁用 UDP/443(QUIC)，让 Surge 能解密所有请求
+#!author=DSH
+
+[MITM]
+hostname = %APPEND%, *.bytedance.com, *.retouchpics.com, *.bytednsdoc.com, *.byteimg.com, *.snssdk.com, *.douyinpic.com, *.douyinstatic.com, *.ulikecam.com
+
+[Rule]
+AND,((PROTOCOL,UDP),(DEST-PORT,443)),REJECT
