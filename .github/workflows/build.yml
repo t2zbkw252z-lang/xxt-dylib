@@ -31,13 +31,13 @@ jobs:
           clang -target arm64-apple-ios15.0 -arch arm64 \
             -isysroot "$SDK" -fobjc-arc -fno-stack-protector -fvisibility=hidden \
             -fuse-ld=lld -dynamiclib -undefined dynamic_lookup \
-            -o out/XingTuVip4.dylib src/hook.m src/fishhook.c
-          file out/XingTuVip4.dylib || true
+            -o out/XingTuScan5.dylib src/hook.m src/fishhook.c
+          file out/XingTuScan5.dylib || true
           ls -la out/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XingTuVip4.dylib
-          path: out/XingTuVip4.dylib
+          name: XingTuScan5.dylib
+          path: out/XingTuScan5.dylib
           if-no-files-found: error
